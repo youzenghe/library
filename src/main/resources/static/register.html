@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="注册图书馆信息统计系统账号">
+    <title>注册 · 图书馆信息统计系统</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/app.css">
+    <script src="/js/common.js" defer></script>
+    <script src="/js/register.js" defer></script>
+</head>
+<body class="auth-page auth-page--register">
+<main class="auth-shell auth-shell--reverse">
+    <section class="auth-story" aria-labelledby="register-story-title">
+        <a class="brand brand--inverse" href="/login.html" aria-label="返回登录页">
+            <span class="brand__mark" aria-hidden="true">阅</span>
+            <span class="brand__text">
+                <strong>图书馆信息统计系统</strong>
+                <span>Library Information Statistical System</span>
+            </span>
+        </a>
+
+        <div class="auth-story__content">
+            <p class="eyebrow eyebrow--light">统一口径 · 清晰可查</p>
+            <h1 id="register-story-title">在一处看清，<br>馆藏的在库与流转。</h1>
+            <p class="auth-story__copy">注册后即可查看在库数、出借率、热门图书、类别结构和图书检索结果。</p>
+        </div>
+
+        <div class="auth-story__footer">
+            <dl class="auth-facts">
+                <div>
+                    <dt>数据截止</dt>
+                    <dd>按最新批次快照展示</dd>
+                </div>
+                <div>
+                    <dt>统计分母</dt>
+                    <dd>清洗后的有效记录</dd>
+                </div>
+                <div>
+                    <dt>刷新策略</dt>
+                    <dd>每 10 秒核对 stat_time</dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+
+    <section class="auth-card-wrap" aria-labelledby="register-title">
+        <form id="register-form" class="auth-card" novalidate>
+            <div>
+                <p class="eyebrow">创建账号</p>
+                <h2 id="register-title">开始使用统计看板</h2>
+                <p class="auth-card__lead">账号信息将保存到 MySQL 的 users 表。</p>
+            </div>
+
+            <div id="auth-message" class="banner" role="status" aria-live="polite" hidden></div>
+
+            <label class="field">
+                <span class="field__label">用户名</span>
+                <input id="username" name="username" type="text" autocomplete="username"
+                       required pattern="[A-Za-z0-9_]{3,32}" maxlength="32"
+                       placeholder="例如 library_user">
+                <span class="helper-text">3～32 位字母、数字或下划线。</span>
+            </label>
+
+            <label class="field">
+                <span class="field__label">密码</span>
+                <input id="password" name="password" type="password" autocomplete="new-password"
+                       required minlength="8" maxlength="72" placeholder="至少 8 位字符">
+                <span class="helper-text">8～72 个字符，UTF-8 编码不超过 72 字节。</span>
+            </label>
+
+            <label class="field">
+                <span class="field__label">确认密码</span>
+                <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password"
+                       required minlength="8" maxlength="72" placeholder="再次输入密码">
+            </label>
+
+            <button id="register-submit" class="button button--primary button--full" type="submit">创建账号</button>
+
+            <p class="auth-switch">已经有账号？<a href="/login.html">返回登录</a></p>
+        </form>
+    </section>
+</main>
+</body>
+</html>

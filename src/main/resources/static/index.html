@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="图书馆信息统计系统数据看板">
+    <title>馆藏统计看板 · 图书馆信息统计系统</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/app.css">
+    <script src="/webjars/echarts/5.6.0/dist/echarts.min.js" defer></script>
+    <script src="/js/common.js" defer></script>
+    <script src="/js/app.js" defer></script>
+</head>
+<body class="dashboard-page">
+<header class="topbar">
+    <div class="topbar__inner">
+        <a class="brand" href="/" aria-label="图书馆信息统计系统首页">
+            <span class="brand__mark" aria-hidden="true">阅</span>
+            <span class="brand__text">
+                <strong>图书馆信息统计系统</strong>
+                <span>Library Information Statistical System</span>
+            </span>
+        </a>
+
+        <div class="snapshot-bar" aria-label="当前数据快照">
+            <div class="snapshot-item">
+                <span class="snapshot-item__label">数据截止</span>
+                <strong id="meta-stat-time">读取中...</strong>
+            </div>
+            <div class="snapshot-item">
+                <span class="snapshot-item__label">批次数</span>
+                <strong id="meta-batch-number">--</strong>
+            </div>
+            <button id="refresh-button" class="button button--ghost button--compact" type="button">立即刷新</button>
+        </div>
+
+        <div class="account-bar">
+            <span class="account-name" id="account-name">读取中...</span>
+            <button id="logout-button" class="button button--ghost button--compact" type="button">退出登录</button>
+        </div>
+    </div>
+</header>
+
+<main class="dashboard">
+    <div id="status-banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero__main">
+            <p class="eyebrow">馆藏运行快照</p>
+            <h1 id="hero-title">把每一次借还，汇成清晰的馆藏脉搏。</h1>
+            <p class="hero__copy">页面只读取 MySQL 的汇总结果；每 10 秒核对一次数据截止时间，有新批次到达时自动刷新指标。</p>
+        </div>
+        <div class="hero__meta" aria-label="看板包含内容">
+            <span class="pill">在库 / 出借总览</span>
+            <span class="pill">前 5 借阅排行</span>
+            <span class="pill">类别结构</span>
+            <span class="pill">图书检索</span>
+        </div>
+    </section>
+
+    <section id="empty-state" class="empty-state" aria-live="polite" hidden>
+        <span class="empty-state__mark" aria-hidden="true">馆</span>
+        <h2 id="empty-title">暂无统计批次</h2>
+        <p id="empty-copy">尚未收到可展示的汇总结果。请先完成数据采集、Hive 分析并导出到 MySQL。</p>
+    </section>
+
+    <div id="dashboard-content" class="dashboard-grid">
+        <section class="panel panel--overview" aria-labelledby="overview-title">
+            <div class="panel__header">
+                <div>
+                    <p class="eyebrow">01 · 总览</p>
+                    <h2 id="overview-title">在库与出借</h2>
+                </div>
+                <span class="panel__tag">以有效记录为统计基数</span>
+            </div>
+
+            <div class="overview-layout">
+                <div class="metric-grid">
+                    <article class="metric-card metric-card--stock">
+                        <span class="metric-card__label">在库数</span>
+                        <strong class="metric-card__value" id="metric-stock">—</strong>
+                        <span class="metric-card__hint">status = B 的记录数</span>
+                    </article>
+
+                    <article class="metric-card metric-card--borrowed">
+                        <span class="metric-card__label">出借数</span>
+                        <strong class="metric-card__value" id="metric-borrowed">—</strong>
+                        <span class="metric-card__hint">status = A 的记录数</span>
+                    </article>
+
+                    <article class="metric-card metric-card--rate">
+                        <div class="metric-card__row">
+                            <span class="metric-card__label">出借率</span>
+                            <span class="metric-card__hint">A ÷ 总记录 × 100%</span>
+                        </div>
+                        <strong class="metric-card__value" id="metric-borrow-rate">—</strong>
+                        <span class="metric-card__comparison" id="metric-borrow-delta">等待首个基准</span>
+                    </article>
+
+                    <article class="metric-card metric-card--compact">
+                        <span class="metric-card__label">总记录数</span>
+                        <strong class="metric-card__value metric-card__value--compact" id="metric-total">—</strong>
+                        <span class="metric-card__hint">清洗后的有效记录</span>
+                    </article>
+
+                    <article class="metric-card metric-card--compact">
+                        <span class="metric-card__label">图书种数</span>
+                        <strong class="metric-card__value metric-card__value--compact" id="metric-book-count">—</strong>
+                        <span class="metric-card__hint">按 book_id 去重</span>
+                    </article>
+                </div>
+
+                <div class="chart-card">
+                    <div class="chart-card__header">
+                        <div>
+                            <span class="chart-card__title">在库 / 出借构成</span>
+                            <span class="chart-card__subtitle">按记录数统计</span>
+                        </div>
+                    </div>
+                    <div id="overview-chart" class="chart chart--pie" role="img" aria-label="在库与出借记录占比饼图"></div>
+                    <div id="overview-legend" class="legend-list" aria-label="在库与出借图例"></div>
+                    <p class="formula-note" id="overview-formula">出借率 = 出借记录数 ÷ 总记录数 × 100%</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel panel--hot" aria-labelledby="hot-title">
+            <div class="panel__header">
+                <div>
+                    <p class="eyebrow">02 · 热门</p>
+                    <h2 id="hot-title">热门图书 Top 3</h2>
+                </div>
+                <span class="panel__tag">按出借次数</span>
+            </div>
+            <ol id="hot-books-list" class="hot-books-list"></ol>
+            <p class="panel-note" id="hot-books-note">仅统计当前批次中出借次数大于 0 的图书。</p>
+        </section>
+
+        <section class="panel panel--ranking" aria-labelledby="ranking-title">
+            <div class="panel__header">
+                <div>
+                    <p class="eyebrow">03 · 排行</p>
+                    <h2 id="ranking-title">借阅排行 Top 5</h2>
+                </div>
+                <span class="panel__tag">水平条形图 · 具体次数</span>
+            </div>
+            <div id="ranking-chart" class="chart chart--bar" role="img" aria-label="出借次数前五名图书水平条形图"></div>
+            <p class="basis-note" id="ranking-basis">对比基准：每本书平均出借数</p>
+        </section>
+
+        <section class="panel panel--categories" aria-labelledby="category-title">
+            <div class="panel__header">
+                <div>
+                    <p class="eyebrow">04 · 类别</p>
+                    <h2 id="category-title">类别结构分析</h2>
+                </div>
+                <span class="panel__tag">前 5 类 + 其他</span>
+            </div>
+
+            <div class="category-layout">
+                <div class="chart-wrap">
+                    <div id="category-chart" class="chart chart--donut" role="img" aria-label="各类别记录数量占比环形图"></div>
+                    <div class="donut-center" aria-hidden="true">
+                        <strong id="category-donut-total">—</strong>
+                        <span>记录总数</span>
+                    </div>
+                </div>
+
+                <div class="category-detail">
+                    <div class="category-facts">
+                        <div class="mini-stat">
+                            <span>类别总数</span>
+                            <strong id="category-count">—</strong>
+                        </div>
+                        <div class="mini-stat">
+                            <span>记录总数</span>
+                            <strong id="category-total">—</strong>
+                        </div>
+                        <div class="mini-stat">
+                            <span>类别平均数量</span>
+                            <strong id="category-average">—</strong>
+                        </div>
+                        <div class="mini-stat">
+                            <span>其他类别</span>
+                            <strong id="category-other">—</strong>
+                        </div>
+                    </div>
+                    <div id="category-legend" class="category-legend" aria-label="类别占比图例"></div>
+                    <p class="formula-note" id="category-basis">占比以全部类别记录总数为分母。</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel panel--search" aria-labelledby="search-title">
+            <div class="panel__header">
+                <div>
+                    <p class="eyebrow">05 · 检索</p>
+                    <h2 id="search-title">图书查询</h2>
+                </div>
+                <span class="panel__tag">支持书号 / 书名 / 类别</span>
+            </div>
+
+            <form id="search-form" class="search-form" role="search">
+                <label class="sr-only" for="search-input">搜索图书</label>
+                <input id="search-input" class="search-input" type="search" maxlength="128"
+                       placeholder="输入书籍号、书名或类别，例如 B0001 / 活着 / 文学">
+                <button class="button button--primary" type="submit">搜索</button>
+                <button id="search-clear" class="button button--ghost" type="button">清空</button>
+            </form>
+
+            <div class="search-meta">
+                <p id="search-summary" class="search-summary">正在读取图书数据...</p>
+                <div class="pagination" aria-label="图书结果分页">
+                    <button id="prev-page" class="pager-button" type="button" disabled>上一页</button>
+                    <span id="page-info">第 1 / 1 页</span>
+                    <button id="next-page" class="pager-button" type="button" disabled>下一页</button>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <caption class="sr-only">当前批次图书检索结果</caption>
+                    <thead>
+                    <tr>
+                        <th scope="col">书籍号</th>
+                        <th scope="col">书名</th>
+                        <th scope="col">类别</th>
+                        <th scope="col" class="num">库存量</th>
+                        <th scope="col" class="num">在库记录</th>
+                        <th scope="col" class="num">出借记录</th>
+                        <th scope="col">状态</th>
+                    </tr>
+                    </thead>
+                    <tbody id="book-table-body">
+                    <tr>
+                        <td colspan="7" class="table-empty">正在读取图书数据...</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <footer class="footer-note">
+        <span>数据链路：Kafka → Flume → HDFS → Hive ODS → Hive ADS → Sqoop → MySQL → Web</span>
+        <span>所有占比均标明分母；统计口径见各模块说明。</span>
+    </footer>
+</main>
+</body>
+</html>

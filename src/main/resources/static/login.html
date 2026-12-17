@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="图书馆信息统计系统登录">
+    <title>登录 · 图书馆信息统计系统</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/app.css">
+    <script src="/js/common.js" defer></script>
+    <script src="/js/login.js" defer></script>
+</head>
+<body class="auth-page">
+<main class="auth-shell">
+    <section class="auth-story" aria-labelledby="auth-story-title">
+        <a class="brand brand--inverse" href="/login.html" aria-label="图书馆信息统计系统">
+            <span class="brand__mark" aria-hidden="true">阅</span>
+            <span class="brand__text">
+                <strong>图书馆信息统计系统</strong>
+                <span>Library Information Statistical System</span>
+            </span>
+        </a>
+
+        <div class="auth-story__content">
+            <p class="eyebrow eyebrow--light">准实时馆藏分析</p>
+            <h1 id="auth-story-title">让每一次借阅，<br>都有清晰的去向。</h1>
+            <p class="auth-story__copy">从 Kafka 采集、Hive 汇总到 MySQL 快照，所有指标都遵循同一套统计口径。</p>
+        </div>
+
+        <div class="auth-story__footer">
+            <div class="pipeline-strip" aria-label="数据处理链路">
+                <span>Kafka</span>
+                <span>Flume</span>
+                <span>HDFS</span>
+                <span>Hive</span>
+                <span>MySQL</span>
+            </div>
+            <p class="auth-story__note">Web 端只读取 MySQL 汇总结果，不直接连接 Hive 或 HDFS。</p>
+        </div>
+    </section>
+
+    <section class="auth-card-wrap" aria-labelledby="login-title">
+        <form id="login-form" class="auth-card" novalidate>
+            <div>
+                <p class="eyebrow">欢迎回来</p>
+                <h2 id="login-title">登录统计看板</h2>
+                <p class="auth-card__lead">使用已注册账号查看最新馆藏快照。</p>
+            </div>
+
+            <div id="auth-message" class="banner" role="status" aria-live="polite" hidden></div>
+
+            <label class="field">
+                <span class="field__label">用户名</span>
+                <input id="username" name="username" type="text" autocomplete="username"
+                       required pattern="[A-Za-z0-9_]{3,32}" maxlength="32"
+                       placeholder="3～32 位字母、数字或下划线">
+            </label>
+
+            <label class="field">
+                <span class="field__label">密码</span>
+                <input id="password" name="password" type="password" autocomplete="current-password"
+                       required minlength="8" maxlength="72" placeholder="请输入密码">
+            </label>
+
+            <button id="login-submit" class="button button--primary button--full" type="submit">登录</button>
+
+            <p class="auth-switch">还没有账号？<a href="/register.html">创建账号</a></p>
+        </form>
+    </section>
+</main>
+</body>
+</html>

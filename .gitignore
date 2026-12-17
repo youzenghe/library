@@ -1,0 +1,13 @@
+target/
+.idea/
+*.iml
+.env
+.env.*
+!.env.example
+config/local.properties
+config/local.ps1
+logs/
+.tools/
+__pycache__/
+*.log
+docs/
