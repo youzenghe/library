@@ -21,6 +21,7 @@ public class AuthController {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder encoder;
 
+
     public AuthController(JdbcTemplate jdbc, PasswordEncoder encoder) {
         this.jdbc = jdbc;
         this.encoder = encoder;
