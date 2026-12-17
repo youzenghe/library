@@ -1,5 +1,7 @@
 CREATE DATABASE IF NOT EXISTS library;
 
+
+
 -- Flume 无法直接生成 ORC，因此先以 TextFile 格式写入原始暂存表。
 CREATE EXTERNAL TABLE IF NOT EXISTS library.ods_library_raw (
     user_id INT,

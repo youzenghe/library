@@ -3,6 +3,8 @@ SET hive.exec.mode.local.auto.input.files.max = 32;
 SET mapreduce.task.io.sort.mb = 32;
 SET hive.exec.compress.output = false;
 
+
+
 INSERT OVERWRITE TABLE library.ads_library_stats
 SELECT
     'overview' AS metric,
