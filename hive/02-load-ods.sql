@@ -1,6 +1,8 @@
 SET hive.exec.dynamic.partition = true;
 SET hive.exec.dynamic.partition.mode = nonstrict;
 
+
+
 INSERT OVERWRITE TABLE library.ods_library
 PARTITION (dt = '${biz_date}', hour)
 SELECT
