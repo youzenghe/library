@@ -50,6 +50,7 @@ $javaArgs = @(
     "--interval-ms=$IntervalMs"
 )
 
+
 if ($null -ne $Seed) {
     $javaArgs += "--seed=$Seed"
 }
