@@ -1,0 +1,2528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图书馆统计系统（准实时）— 河南财经政法大学 大数据方向实践项目答辩</title>
+    <link rel="stylesheet" href="assets/design-tokens.css">
+    <script src="assets/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--primitive-teal-950);
+            color: var(--color-text);
+            font-family: var(--typography-font-body);
+            -webkit-font-smoothing: antialiased;
+            user-select: none;
+        }
+
+        /* Progress Bar */
+        .progress-track {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--track-bg);
+            z-index: 1200;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--progress-color);
+            transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Viewport & 16:9 Scaled Stage */
+        .deck-viewport {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background:
+                radial-gradient(circle at 20% 20%, var(--viewport-glow-teal), transparent 45%),
+                radial-gradient(circle at 80% 80%, var(--viewport-glow-accent), transparent 45%),
+                var(--primitive-teal-950);
+        }
+
+        .slide-deck {
+            position: relative;
+            width: 1280px;
+            height: 720px;
+            transform-origin: center center;
+            box-shadow: var(--primitive-shadow-lg);
+            border-radius: 8px;
+            overflow: hidden;
+            background: var(--slide-bg);
+        }
+
+        /* Individual Slide */
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 1280px;
+            height: 720px;
+            padding: 34px var(--slide-padding-x) 52px;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--slide-bg);
+            background-image:
+                radial-gradient(circle at 8% 4%, var(--slide-glow-teal), transparent 360px),
+                radial-gradient(circle at 92% 0%, var(--slide-glow-accent), transparent 320px),
+                linear-gradient(var(--slide-grid-light) 1px, transparent 1px),
+                linear-gradient(90deg, var(--slide-grid-light) 1px, transparent 1px);
+            background-size: auto, auto, 32px 32px, 32px 32px;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.38s ease, visibility 0.38s ease;
+            overflow: hidden;
+        }
+
+        .slide.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        /* Dark Pattern-Break Slide (Duarte Sparkline) */
+        .slide--dark {
+            background: var(--slide-bg-dark);
+            background-image:
+                radial-gradient(circle at 12% 10%, var(--slide-dark-glow-ochre), transparent 380px),
+                radial-gradient(circle at 88% 92%, var(--slide-dark-glow-accent), transparent 360px),
+                linear-gradient(var(--slide-grid-dark) 1px, transparent 1px),
+                linear-gradient(90deg, var(--slide-grid-dark) 1px, transparent 1px),
+                var(--slide-bg-dark);
+            background-size: auto, auto, 32px 32px, 32px 32px, auto;
+            color: var(--color-text-on-dark);
+        }
+
+        /* Animations on active slide */
+        .slide.active .anim-up {
+            animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .slide.active .anim-stagger > * {
+            animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .slide.active .anim-stagger > *:nth-child(1) { animation-delay: 0.06s; }
+        .slide.active .anim-stagger > *:nth-child(2) { animation-delay: 0.12s; }
+        .slide.active .anim-stagger > *:nth-child(3) { animation-delay: 0.18s; }
+        .slide.active .anim-stagger > *:nth-child(4) { animation-delay: 0.24s; }
+        .slide.active .anim-stagger > *:nth-child(5) { animation-delay: 0.30s; }
+        .slide.active .anim-stagger > *:nth-child(6) { animation-delay: 0.36s; }
+        .slide.active .anim-stagger > *:nth-child(7) { animation-delay: 0.40s; }
+        .slide.active .anim-stagger > *:nth-child(8) { animation-delay: 0.44s; }
+        .slide.active .anim-stagger > *:nth-child(9) { animation-delay: 0.48s; }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Common Slide Header & Footer */
+        .slide-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            margin-bottom: 22px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--color-border);
+            flex-shrink: 0;
+        }
+
+        .slide--dark .slide-header {
+            border-bottom-color: var(--color-border-dark);
+        }
+
+        .eyebrow {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--eyebrow-color);
+            margin-bottom: 6px;
+        }
+
+        .slide--dark .eyebrow {
+            color: var(--primitive-ochre-300);
+        }
+
+        .slide-h2 {
+            font-family: var(--typography-font-heading);
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: var(--color-text);
+            letter-spacing: 0.01em;
+        }
+
+        .slide--dark .slide-h2 {
+            color: var(--color-text-on-dark);
+        }
+
+        .header-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 16px;
+            border-radius: var(--primitive-radius-pill);
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            font-size: 13px;
+            font-weight: 600;
+            border: 1px solid var(--color-border);
+            white-space: nowrap;
+        }
+
+        .slide--dark .header-pill {
+            background: var(--dark-pill-bg);
+            color: var(--color-text-on-dark);
+            border-color: var(--color-border-dark);
+        }
+
+        .slide-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .slide-footer {
+            margin-top: 12px;
+            padding-top: 8px;
+            border-top: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: var(--color-text-muted);
+            flex-shrink: 0;
+        }
+
+        .slide--dark .slide-footer {
+            border-top-color: var(--color-border-dark);
+            color: var(--color-text-on-dark-muted);
+        }
+
+        /* Shared Cards & Utilities */
+        .card {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--card-radius);
+            box-shadow: var(--card-shadow);
+            padding: 20px 22px;
+        }
+
+        .card--soft {
+            background: var(--card-soft-bg);
+            box-shadow: none;
+        }
+
+        .card--teal-top {
+            border-top: 4px solid var(--color-primary);
+        }
+
+        .card--accent-top {
+            border-top: 4px solid var(--color-accent);
+        }
+
+        .card--ochre-top {
+            border-top: 4px solid var(--color-highlight);
+        }
+
+        .card--dark {
+            background: var(--color-surface-dark-card);
+            border: 1px solid var(--color-border-dark);
+            border-radius: var(--card-radius);
+            padding: 20px 22px;
+            backdrop-filter: blur(8px);
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: var(--primitive-radius-pill);
+            font-size: 12px;
+            font-weight: 600;
+            background: var(--color-primary-soft);
+            color: var(--color-primary-deep);
+        }
+
+        .tag--accent {
+            background: var(--color-accent-soft);
+            color: var(--color-accent-deep);
+        }
+
+        .tag--ochre {
+            background: var(--color-highlight-soft);
+            color: var(--color-highlight);
+        }
+
+        .mono {
+            font-family: var(--typography-font-mono);
+            font-size: 0.9em;
+        }
+
+        /* ==================== SLIDE 1: COVER ==================== */
+        .cover-layout {
+            height: 100%;
+            display: grid;
+            grid-template-columns: 1.38fr 0.62fr;
+            gap: 36px;
+            align-items: center;
+        }
+
+        .cover-left {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .univ-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            width: fit-content;
+            padding: 8px 18px 8px 10px;
+            background: var(--card-bg);
+            border: 1px solid var(--color-border-strong);
+            border-radius: var(--primitive-radius-pill);
+            box-shadow: var(--primitive-shadow-xs);
+        }
+
+        .seal-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: var(--primitive-gradient-teal);
+            color: var(--color-text-on-dark);
+            font-family: var(--typography-font-heading);
+            font-size: 18px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .univ-text {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--color-primary-deep);
+            letter-spacing: 0.04em;
+        }
+
+        .univ-sep {
+            color: var(--color-border-strong);
+        }
+
+        .major-text {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--color-accent-deep);
+        }
+
+        .cover-title {
+            font-family: var(--typography-font-heading);
+            font-size: 52px;
+            font-weight: 700;
+            line-height: 1.18;
+            color: var(--color-text);
+            letter-spacing: -0.01em;
+        }
+
+        .cover-title .accent-word {
+            color: var(--color-primary);
+        }
+
+        .cover-en {
+            font-size: 15px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--color-text-muted);
+            font-weight: 600;
+        }
+
+        .cover-desc {
+            font-size: 17px;
+            line-height: 1.65;
+            color: var(--color-text-secondary);
+            max-width: 680px;
+        }
+
+        .cover-pipeline-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--primitive-radius-md);
+            width: fit-content;
+        }
+
+        .pipe-chip {
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            background: var(--color-primary-soft);
+            color: var(--color-primary-deep);
+        }
+
+        .pipe-chip--accent {
+            background: var(--color-accent-soft);
+            color: var(--color-accent-deep);
+        }
+
+        .pipe-arrow {
+            color: var(--color-text-muted);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .cover-right {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .meta-panel {
+            background: var(--primitive-gradient-teal);
+            color: var(--color-text-on-dark);
+            border-radius: var(--primitive-radius-xl);
+            padding: 32px 28px;
+            box-shadow: var(--primitive-shadow-md);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .meta-panel::after {
+            content: "阅";
+            position: absolute;
+            right: -14px;
+            bottom: -36px;
+            font-family: var(--typography-font-heading);
+            font-size: 180px;
+            font-weight: 700;
+            color: var(--dark-watermark);
+            pointer-events: none;
+        }
+
+        .meta-row {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--color-border-dark);
+        }
+
+        .meta-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .meta-label {
+            font-size: 11.5px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--primitive-ochre-300);
+            font-weight: 700;
+        }
+
+        .meta-value {
+            font-size: 16.5px;
+            font-weight: 600;
+            line-height: 1.45;
+            color: var(--color-text-on-dark);
+        }
+
+        .member-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .member-pill {
+            padding: 5px 12px;
+            border-radius: var(--primitive-radius-pill);
+            background: var(--member-pill-bg);
+            border: 1px solid var(--member-pill-border);
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--color-text-on-dark);
+        }
+
+        /* ==================== SLIDE 2: PROBLEM & GOAL ==================== */
+        .split-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            height: 100%;
+            align-items: stretch;
+        }
+
+        .pain-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-top: 14px;
+        }
+
+        .pain-item {
+            display: flex;
+            gap: 14px;
+            padding: 14px 16px;
+            background: var(--card-soft-bg);
+            border-radius: var(--primitive-radius-sm);
+            border-left: 4px solid var(--color-accent);
+        }
+
+        .pain-item--good {
+            background: var(--color-primary-soft);
+            border-left-color: var(--color-primary);
+        }
+
+        .pain-num {
+            font-family: var(--typography-font-heading);
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--color-accent-deep);
+            line-height: 1.2;
+            flex-shrink: 0;
+            width: 28px;
+        }
+
+        .pain-item--good .pain-num {
+            color: var(--color-primary-deep);
+        }
+
+        .pain-title {
+            font-size: 15.5px;
+            font-weight: 700;
+            color: var(--color-text);
+            margin-bottom: 3px;
+        }
+
+        .pain-desc {
+            font-size: 13.5px;
+            line-height: 1.5;
+            color: var(--color-text-secondary);
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .panel-head h3 {
+            font-family: var(--typography-font-heading);
+            font-size: 21px;
+            color: var(--color-text);
+        }
+
+        /* ==================== SLIDE 3: ARCHITECTURE ==================== */
+        .arch-flow {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .arch-node {
+            position: relative;
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--primitive-radius-md);
+            padding: 16px 18px;
+            box-shadow: var(--primitive-shadow-xs);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .arch-node::before {
+            content: attr(data-step);
+            position: absolute;
+            top: 12px;
+            right: 14px;
+            font-family: var(--typography-font-mono);
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--color-text-muted);
+        }
+
+        .arch-node--highlight {
+            border-color: var(--color-primary);
+            background: linear-gradient(180deg, var(--card-bg) 0%, var(--color-primary-soft) 100%);
+        }
+
+        .arch-node--accent {
+            border-color: var(--color-accent);
+            background: linear-gradient(180deg, var(--card-bg) 0%, var(--color-accent-soft) 100%);
+        }
+
+        .arch-layer {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--color-accent-deep);
+            letter-spacing: 0.08em;
+        }
+
+        .arch-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--color-text);
+        }
+
+        .arch-detail {
+            font-size: 12.8px;
+            line-height: 1.5;
+            color: var(--color-text-secondary);
+        }
+
+        .arch-principles {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .principle-box {
+            padding: 16px 18px;
+            border-radius: var(--primitive-radius-md);
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-left: 4px solid var(--color-primary);
+        }
+
+        .principle-box:nth-child(2) { border-left-color: var(--color-accent); }
+        .principle-box:nth-child(3) { border-left-color: var(--color-highlight); }
+
+        .principle-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--color-text);
+            margin-bottom: 5px;
+        }
+
+        .principle-text {
+            font-size: 13px;
+            line-height: 1.55;
+            color: var(--color-text-secondary);
+        }
+
+        /* ==================== SLIDE 4: TECH STACK ==================== */
+        .stack-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+        }
+
+        .stack-card {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--primitive-radius-md);
+            padding: 15px 18px;
+            box-shadow: var(--primitive-shadow-xs);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .stack-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .stack-role {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--color-accent-deep);
+            letter-spacing: 0.06em;
+        }
+
+        .stack-ver {
+            font-family: var(--typography-font-mono);
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: var(--primitive-radius-pill);
+            background: var(--color-primary-soft);
+            color: var(--color-primary-deep);
+            font-weight: 700;
+        }
+
+        .stack-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--color-text);
+        }
+
+        .stack-desc {
+            font-size: 12.5px;
+            line-height: 1.48;
+            color: var(--color-text-secondary);
+        }
+
+        /* ==================== SLIDE 5: DATA ENGINEERING ==================== */
+        .dw-grid {
+            display: grid;
+            grid-template-columns: 0.95fr 1.05fr;
+            gap: 24px;
+            height: 100%;
+        }
+
+        .layer-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .dw-tier {
+            padding: 13px 16px;
+            border-radius: var(--primitive-radius-sm);
+            background: var(--card-soft-bg);
+            border: 1px solid var(--color-border);
+        }
+
+        .dw-tier-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        .dw-tier-title {
+            font-family: var(--typography-font-mono);
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--color-primary-deep);
+        }
+
+        .dw-tier p {
+            font-size: 12.8px;
+            line-height: 1.5;
+            color: var(--color-text-secondary);
+        }
+
+        .metrics-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 12.6px;
+        }
+
+        .metrics-table th {
+            text-align: left;
+            padding: 7px 10px;
+            background: var(--color-primary-soft);
+            color: var(--color-primary-deep);
+            font-weight: 700;
+            border-bottom: 1px solid var(--color-border-strong);
+        }
+
+        .metrics-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid var(--color-border);
+            color: var(--color-text-secondary);
+            vertical-align: top;
+        }
+
+        .metrics-table td:first-child {
+            font-family: var(--typography-font-mono);
+            font-weight: 700;
+            color: var(--color-accent-deep);
+            white-space: nowrap;
+        }
+
+        .rule-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 10px;
+        }
+
+        .rule-pill {
+            font-family: var(--typography-font-mono);
+            font-size: 11.5px;
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: var(--card-bg);
+            border: 1px solid var(--color-border-strong);
+            color: var(--color-text);
+        }
+
+        /* ==================== SLIDES 6-9: SCREENSHOT SHOWCASES ==================== */
+        .demo-layout {
+            display: grid;
+            grid-template-columns: 1.55fr 0.75fr;
+            gap: 24px;
+            height: 100%;
+            align-items: center;
+        }
+
+        .demo-layout--wide-top {
+            display: grid;
+            grid-template-rows: 1fr auto;
+            gap: 16px;
+            height: 100%;
+        }
+
+        .browser-frame {
+            background: var(--card-bg);
+            border: 1px solid var(--color-border-strong);
+            border-radius: var(--primitive-radius-md);
+            box-shadow: var(--primitive-shadow-md);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            max-height: 100%;
+        }
+
+        .browser-bar {
+            height: 30px;
+            background: var(--card-soft-bg);
+            border-bottom: 1px solid var(--color-border);
+            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .browser-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .browser-dots span {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--primitive-paper-400);
+        }
+        .browser-dots span:nth-child(1) { background: var(--color-accent); }
+        .browser-dots span:nth-child(2) { background: var(--color-highlight); }
+        .browser-dots span:nth-child(3) { background: var(--color-sage); }
+
+        .browser-url {
+            font-family: var(--typography-font-mono);
+            font-size: 11px;
+            color: var(--color-text-muted);
+            background: var(--card-bg);
+            padding: 2px 12px;
+            border-radius: var(--primitive-radius-pill);
+            border: 1px solid var(--color-border);
+        }
+
+        .zoom-hint {
+            font-size: 11px;
+            color: var(--color-primary);
+            font-weight: 600;
+        }
+
+        .shot-wrap {
+            flex: 1;
+            min-height: 0;
+            background: var(--primitive-paper-200);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            cursor: zoom-in;
+        }
+
+        .shot-wrap img {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 6px;
+            display: block;
+        }
+
+        .callout-col {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            height: 100%;
+            justify-content: center;
+        }
+
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .kpi-mini {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--primitive-radius-sm);
+            padding: 12px 14px;
+            box-shadow: var(--primitive-shadow-xs);
+        }
+
+        .kpi-mini-label {
+            font-size: 11.5px;
+            color: var(--color-text-muted);
+            margin-bottom: 2px;
+        }
+
+        .kpi-mini-val {
+            font-family: var(--typography-font-heading);
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--color-primary-deep);
+            line-height: 1.15;
+        }
+
+        .kpi-mini-val--accent {
+            color: var(--color-accent-deep);
+        }
+
+        .kpi-mini-sub {
+            font-size: 11px;
+            color: var(--color-text-muted);
+            margin-top: 2px;
+        }
+
+        .insight-card {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--primitive-radius-sm);
+            padding: 13px 15px;
+            box-shadow: var(--primitive-shadow-xs);
+        }
+
+        .insight-card h4 {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--color-text);
+            margin-bottom: 4px;
+        }
+
+        .insight-card p {
+            font-size: 12.6px;
+            line-height: 1.5;
+            color: var(--color-text-secondary);
+        }
+
+        .bottom-notes {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+        }
+
+        /* Slide 8: Category Screenshot + Live Chart.js */
+        .cat-layout {
+            display: grid;
+            grid-template-columns: 1.3fr 0.7fr;
+            gap: 22px;
+            height: 100%;
+            align-items: stretch;
+        }
+
+        .chart-card {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--primitive-radius-md);
+            box-shadow: var(--primitive-shadow-sm);
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+        }
+
+        .chart-box {
+            position: relative;
+            width: 100%;
+            height: 250px;
+            margin: 6px 0;
+        }
+
+        /* Slide 9: Dual Search Screenshots */
+        .dual-shot-layout {
+            display: grid;
+            grid-template-columns: 1.18fr 0.82fr;
+            gap: 20px;
+            height: 100%;
+            align-items: stretch;
+        }
+
+        .right-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            height: 100%;
+        }
+
+        /* ==================== SLIDE 10: DARK HIGHLIGHTS ==================== */
+        .highlights-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            height: 100%;
+            align-content: center;
+        }
+
+        .hl-num {
+            font-family: var(--typography-font-mono);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--primitive-ochre-300);
+            margin-bottom: 8px;
+            letter-spacing: 0.1em;
+        }
+
+        .hl-title {
+            font-family: var(--typography-font-heading);
+            font-size: 19px;
+            font-weight: 700;
+            color: var(--color-text-on-dark);
+            margin-bottom: 8px;
+        }
+
+        .hl-desc {
+            font-size: 13.2px;
+            line-height: 1.6;
+            color: var(--color-text-on-dark-muted);
+        }
+
+        /* ==================== SLIDE 11: SECURITY & TESTS ==================== */
+        .sec-layout {
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 24px;
+            height: 100%;
+            align-items: stretch;
+        }
+
+        .sec-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .sec-item {
+            padding: 14px 15px;
+            border-radius: var(--primitive-radius-sm);
+            background: var(--card-soft-bg);
+            border: 1px solid var(--color-border);
+        }
+
+        .sec-item h4 {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--color-primary-deep);
+            margin-bottom: 5px;
+        }
+
+        .sec-item p {
+            font-size: 12.4px;
+            line-height: 1.5;
+            color: var(--color-text-secondary);
+        }
+
+        .api-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .api-pill {
+            font-family: var(--typography-font-mono);
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: var(--color-primary-soft);
+            color: var(--color-primary-deep);
+            font-weight: 600;
+        }
+
+        /* ==================== SLIDE 12: CLOSING ==================== */
+        .closing-wrap {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: center;
+            padding: 10px 0;
+        }
+
+        .closing-hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .closing-title {
+            font-family: var(--typography-font-heading);
+            font-size: 46px;
+            font-weight: 700;
+            color: var(--color-text-on-dark);
+            letter-spacing: 0.04em;
+        }
+
+        .closing-sub {
+            font-size: 16.5px;
+            color: var(--color-text-on-dark-muted);
+            max-width: 780px;
+            line-height: 1.6;
+        }
+
+        .takeaway-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            text-align: left;
+        }
+
+        .closing-team {
+            padding: 18px 26px;
+            border-radius: var(--primitive-radius-lg);
+            background: var(--closing-team-bg);
+            border: 1px solid var(--color-border-dark);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+
+        .closing-team-left {
+            text-align: left;
+        }
+
+        .closing-team-school {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--primitive-ochre-300);
+        }
+
+        .closing-team-major {
+            font-size: 13px;
+            color: var(--color-text-on-dark-muted);
+            margin-top: 2px;
+        }
+
+        /* ==================== FLOATING CONTROLS ==================== */
+        .nav-controls {
+            position: fixed;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: var(--primitive-radius-pill);
+            background: var(--nav-bg);
+            border: var(--nav-border);
+            box-shadow: var(--nav-shadow);
+            backdrop-filter: blur(12px);
+            z-index: 1100;
+            opacity: 0.72;
+            transition: opacity 0.22s ease;
+        }
+
+        .nav-controls:hover {
+            opacity: 1;
+        }
+
+        .nav-btn {
+            border: none;
+            background: transparent;
+            color: var(--color-text);
+            height: 26px;
+            min-width: 26px;
+            padding: 0 8px;
+            border-radius: var(--primitive-radius-pill);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: background 0.18s ease, color 0.18s ease;
+        }
+
+        .nav-btn:hover {
+            background: var(--color-primary-soft);
+            color: var(--color-primary-deep);
+        }
+
+        .nav-sep {
+            width: 1px;
+            height: 18px;
+            background: var(--color-border-strong);
+        }
+
+        .slide-counter {
+            font-family: var(--typography-font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--color-primary-deep);
+            padding: 0 8px;
+            min-width: 58px;
+            text-align: center;
+        }
+
+        /* Overview Modal (Grid View) */
+        .overview-modal {
+            position: fixed;
+            inset: 0;
+            background: var(--modal-backdrop);
+            backdrop-filter: blur(8px);
+            z-index: 1400;
+            display: none;
+            flex-direction: column;
+            padding: 30px 44px;
+            overflow-y: auto;
+        }
+
+        .overview-modal.open {
+            display: flex;
+        }
+
+        .overview-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: var(--color-text-on-dark);
+            margin-bottom: 20px;
+        }
+
+        .overview-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .overview-card {
+            background: var(--card-bg);
+            border-radius: var(--primitive-radius-sm);
+            padding: 16px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.18s ease, border-color 0.18s ease;
+        }
+
+        .overview-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--color-accent);
+        }
+
+        .overview-card.current {
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 3px var(--overview-active-ring);
+        }
+
+        .overview-num {
+            font-family: var(--typography-font-mono);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--color-accent-deep);
+            margin-bottom: 6px;
+        }
+
+        .overview-title {
+            font-family: var(--typography-font-heading);
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--color-text);
+            margin-bottom: 4px;
+        }
+
+        .overview-sub {
+            font-size: 12px;
+            color: var(--color-text-muted);
+        }
+
+        /* Lightbox for Screenshot Zoom */
+        .lightbox {
+            position: fixed;
+            inset: 0;
+            background: var(--lightbox-backdrop);
+            z-index: 1500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 28px;
+            cursor: zoom-out;
+        }
+
+        .lightbox.open {
+            display: flex;
+        }
+
+        .lightbox img {
+            max-width: 95vw;
+            max-height: 92vh;
+            border-radius: 10px;
+            box-shadow: var(--primitive-shadow-lg);
+            background: var(--card-bg);
+        }
+
+        /* ==================== PRINT / PDF EXPORT (16:9) ==================== */
+        @page {
+            size: 1280px 720px;
+            margin: 0;
+        }
+
+        @media print {
+            html, body {
+                width: 1280px;
+                height: auto;
+                overflow: visible;
+                background: var(--slide-bg);
+            }
+            .progress-track, .nav-controls, .overview-modal, .lightbox {
+                display: none !important;
+            }
+            .deck-viewport {
+                position: static;
+                display: block;
+                background: none;
+            }
+            .slide-deck {
+                width: 1280px !important;
+                height: auto !important;
+                transform: none !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                overflow: visible !important;
+            }
+            .slide {
+                position: relative !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+                pointer-events: auto !important;
+                page-break-after: always;
+                break-after: page;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .slide:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="progress-track">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="deck-viewport" id="deckViewport">
+        <div class="slide-deck" id="slideDeck">
+
+            <!-- ==================== SLIDE 1: 封面页 ==================== -->
+            <section class="slide active" data-title="封面：图书馆统计系统（准实时）" data-sub="河南财经政法大学 · 项目答辩首页">
+                <div class="cover-layout">
+                    <div class="cover-left anim-stagger">
+                        <div class="univ-badge">
+                            <div class="seal-icon">阅</div>
+                            <span class="univ-text">河南财经政法大学</span>
+                            <span class="univ-sep">|</span>
+                            <span class="major-text">软件工程（DNIIT国际认证大数据方向）</span>
+                        </div>
+
+                        <div>
+                            <p class="eyebrow">BIG DATA PRACTICE PROJECT · NEAR REAL-TIME ANALYTICS</p>
+                            <h1 class="cover-title">
+                                图书馆统计系统<br>
+                                <span class="accent-word">（准实时）</span>
+                            </h1>
+                            <p class="cover-en" style="margin-top: 10px;">Library Information Statistical System</p>
+                        </div>
+
+                        <p class="cover-desc">
+                            围绕图书馆馆藏流转场景，构建从数据生成、消息削峰、流式落盘、数仓分层清洗、批量快照导出到 Web 多维可视化看板的<strong>端到端准实时大数据处理闭环</strong>。
+                        </p>
+
+                        <div class="cover-pipeline-strip">
+                            <span class="pipe-chip">Java Producer</span>
+                            <span class="pipe-arrow">→</span>
+                            <span class="pipe-chip">Kafka</span>
+                            <span class="pipe-arrow">→</span>
+                            <span class="pipe-chip">Flume</span>
+                            <span class="pipe-arrow">→</span>
+                            <span class="pipe-chip">HDFS</span>
+                            <span class="pipe-arrow">→</span>
+                            <span class="pipe-chip">Hive</span>
+                            <span class="pipe-arrow">→</span>
+                            <span class="pipe-chip pipe-chip--accent">Sqoop</span>
+                            <span class="pipe-arrow">→</span>
+                            <span class="pipe-chip">MySQL</span>
+                            <span class="pipe-arrow">→</span>
+                            <span class="pipe-chip pipe-chip--accent">Spring Boot + ECharts</span>
+                        </div>
+                    </div>
+
+                    <div class="cover-right anim-up">
+                        <div class="meta-panel">
+                            <div class="meta-row">
+                                <span class="meta-label">所属院校 · UNIVERSITY</span>
+                                <span class="meta-value">河南财经政法大学</span>
+                            </div>
+                            <div class="meta-row">
+                                <span class="meta-label">专业方向 · MAJOR</span>
+                                <span class="meta-value">软件工程（DNIIT国际认证大数据方向）</span>
+                            </div>
+                            <div class="meta-row">
+                                <span class="meta-label">实践项目 · PROJECT</span>
+                                <span class="meta-value">图书馆统计系统（准实时）</span>
+                            </div>
+                            <div class="meta-row">
+                                <span class="meta-label">项目成员 · TEAM MEMBERS (5)</span>
+                                <div class="member-pills">
+                                    <span class="member-pill">何家辉</span>
+                                    <span class="member-pill">尤赠贺</span>
+                                    <span class="member-pill">张正轩</span>
+                                    <span class="member-pill">张全一</span>
+                                    <span class="member-pill">李森</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 2: 背景与痛点 ==================== -->
+            <section class="slide" data-title="项目背景与设计目标" data-sub="从传统离线痛点到准实时解耦架构">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">01 · BACKGROUND &amp; CHALLENGE</p>
+                        <h2 class="slide-h2">为什么构建准实时图书馆统计系统？</h2>
+                    </div>
+                    <span class="header-pill">问题拆解 → 架构破局</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="split-2 anim-stagger">
+                        <div class="card card--accent-top">
+                            <div class="panel-head">
+                                <h3>传统馆藏统计痛点</h3>
+                                <span class="tag tag--accent">What Is</span>
+                            </div>
+                            <div class="pain-list">
+                                <div class="pain-item">
+                                    <span class="pain-num">01</span>
+                                    <div>
+                                        <div class="pain-title">数据滞后，无法追踪批次动态</div>
+                                        <div class="pain-desc">传统 T+1 离线报表只能次日出数，借还高峰与出借率环比变化难以即时察觉。</div>
+                                    </div>
+                                </div>
+                                <div class="pain-item">
+                                    <span class="pain-num">02</span>
+                                    <div>
+                                        <div class="pain-title">日志脏数据直接污染统计口径</div>
+                                        <div class="pain-desc">采集流混入结束控制标记、异常状态或非法评分，未清洗即汇总会导致指标失真。</div>
+                                    </div>
+                                </div>
+                                <div class="pain-item">
+                                    <span class="pain-num">03</span>
+                                    <div>
+                                        <div class="pain-title">前端直查数仓造成页面卡顿</div>
+                                        <div class="pain-desc">Hive / HDFS 面向批量吞吐，不适合承载高频并发的交互式查询与分页检索。</div>
+                                    </div>
+                                </div>
+                                <div class="pain-item">
+                                    <span class="pain-num">04</span>
+                                    <div>
+                                        <div class="pain-title">指标口径黑盒，维护扩展困难</div>
+                                        <div class="pain-desc">多张宽表强耦合，每新增一个统计维度就要修改建表语句与导出任务。</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card card--teal-top">
+                            <div class="panel-head">
+                                <h3>本系统解决方案与目标</h3>
+                                <span class="tag">What Could Be</span>
+                            </div>
+                            <div class="pain-list">
+                                <div class="pain-item pain-item--good">
+                                    <span class="pain-num">01</span>
+                                    <div>
+                                        <div class="pain-title">批次准实时闭环，前端 10s 自动刷新</div>
+                                        <div class="pain-desc">Flume 满 250 条或空闲 15s 自动滚动落盘，巡检脚本自动触发 Hive + Sqoop，看板无需 F5。</div>
+                                    </div>
+                                </div>
+                                <div class="pain-item pain-item--good">
+                                    <span class="pain-num">02</span>
+                                    <div>
+                                        <div class="pain-title">双层拦截与四重规则清洗</div>
+                                        <div class="pain-desc">Flume 正则拦截 <span class="mono">__BATCH_END__</span>，Hive 按用户/库存/评分/状态严格过滤后再入 ORC。</div>
+                                    </div>
+                                </div>
+                                <div class="pain-item pain-item--good">
+                                    <span class="pain-num">03</span>
+                                    <div>
+                                        <div class="pain-title">采集计算与展示彻底解耦</div>
+                                        <div class="pain-desc">Spring Boot 仅读取 MySQL 汇总快照表 <span class="mono">library_stats</span>，毫秒级响应看板与检索。</div>
+                                    </div>
+                                </div>
+                                <div class="pain-item pain-item--good">
+                                    <span class="pain-num">04</span>
+                                    <div>
+                                        <div class="pain-title">四列长表 + 追加快照，天然支持环比</div>
+                                        <div class="pain-desc">按 <span class="mono">stat_time</span> 保留每批快照，自动计算与上一批次出借率差值，全口径页面透明标注。</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>图书馆统计系统（准实时）· 河南财经政法大学</span>
+                    <span>02 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 3: 整体架构与数据链路 ==================== -->
+            <section class="slide" data-title="整体架构与端到端数据链路" data-sub="8 节点全链路闭环与读写解耦设计">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">02 · SYSTEM ARCHITECTURE</p>
+                        <h2 class="slide-h2">端到端大数据准实时架构与数据链路</h2>
+                    </div>
+                    <span class="header-pill">采集解耦 · 分层数仓 · 快照驱动</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="arch-flow anim-stagger">
+                        <div class="arch-node" data-step="STEP 01">
+                            <span class="arch-layer">模拟数据生产</span>
+                            <div class="arch-title">Java Producer</div>
+                            <p class="arch-detail">生成 7 列馆藏借还 TSV 记录；每批 250 条 + <span class="mono">__BATCH_END__</span>，开启 <span class="mono">acks=all</span> 幂等发送。</p>
+                        </div>
+                        <div class="arch-node" data-step="STEP 02">
+                            <span class="arch-layer">消息缓冲削峰</span>
+                            <div class="arch-title">Apache Kafka</div>
+                            <p class="arch-detail">承载 <span class="mono">library</span> 主题消息流，实现上游生产端与下游消费端异步解耦与可靠持久。</p>
+                        </div>
+                        <div class="arch-node" data-step="STEP 03">
+                            <span class="arch-layer">流式接入过滤</span>
+                            <div class="arch-title">Apache Flume</div>
+                            <p class="arch-detail">Kafka Source + Regex Filter 过滤结束标记，经 Memory Channel 按 <span class="mono">dt/hour</span> 滚动写盘。</p>
+                        </div>
+                        <div class="arch-node" data-step="STEP 04">
+                            <span class="arch-layer">分布式存储</span>
+                            <div class="arch-title">Hadoop HDFS</div>
+                            <p class="arch-detail">按天/小时分区存储原始 <span class="mono">.tsv</span>、清洗后 ORC 数仓文件及 ADS 导出目录。</p>
+                        </div>
+
+                        <div class="arch-node arch-node--highlight" data-step="STEP 05">
+                            <span class="arch-layer">数仓清洗分析</span>
+                            <div class="arch-title">Apache Hive</div>
+                            <p class="arch-detail"><span class="mono">MSCK REPAIR</span> 刷新分区，完成 <span class="mono">ODS Raw → ORC → ADS</span> 四列长表多维度聚合汇总。</p>
+                        </div>
+                        <div class="arch-node arch-node--accent" data-step="STEP 06">
+                            <span class="arch-layer">批处理快照导出</span>
+                            <div class="arch-title">Apache Sqoop</div>
+                            <p class="arch-detail">通过 <span class="mono">sqoop export --batch</span> 将 Hive ADS 整表追加写入 MySQL，不清空历史批次与用户表。</p>
+                        </div>
+                        <div class="arch-node" data-step="STEP 07">
+                            <span class="arch-layer">业务结果存储</span>
+                            <div class="arch-title">MySQL 8 (InnoDB)</div>
+                            <p class="arch-detail">持久化用户账号（<span class="mono">users</span>）与各批次汇总快照（<span class="mono">library_stats</span>），提供低延迟点查。</p>
+                        </div>
+                        <div class="arch-node arch-node--highlight" data-step="STEP 08">
+                            <span class="arch-layer">服务与可视化</span>
+                            <div class="arch-title">Spring Boot + ECharts</div>
+                            <p class="arch-detail">提供认证与 10 个 REST API；前端每 10s 轮询 <span class="mono">stat_time</span>，新批次到达自动刷新看板。</p>
+                        </div>
+                    </div>
+
+                    <div class="arch-principles anim-stagger">
+                        <div class="principle-box">
+                            <div class="principle-title">1. 读写彻底分离</div>
+                            <p class="principle-text">Web 层仅通过 HikariCP 连接池访问 MySQL 聚合结果，完全隔离 Kafka / HDFS / Hive，保障高响应与答辩稳定性。</p>
+                        </div>
+                        <div class="principle-box">
+                            <div class="principle-title">2. 自动化准实时闭环</div>
+                            <p class="principle-text"><span class="mono">realtime-sync.sh</span> 每 15 秒巡检 HDFS 新关闭的 <span class="mono">.tsv</span> 文件，自动串联 Hive 分析与 Sqoop 导出，实现无人值守同步。</p>
+                        </div>
+                        <div class="principle-box">
+                            <div class="principle-title">3. 跨端混合部署协同</div>
+                            <p class="principle-text">Hadoop / Kafka / Flume / Hive / Sqoop / MySQL 部署于 Linux 大数据节点，Producer 与 Spring Boot Web 运行于 Windows 主机联调。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>数据链路：Kafka → Flume → HDFS → Hive ODS → Hive ADS → Sqoop → MySQL → Web</span>
+                    <span>03 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 4: 核心技术栈全景 ==================== -->
+            <section class="slide" data-title="核心技术栈全景" data-sub="涵盖大数据组件、后端服务、前端可视化与自动化测试">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">03 · TECHNOLOGY STACK</p>
+                        <h2 class="slide-h2">核心技术栈全景（9 大技术分层）</h2>
+                    </div>
+                    <span class="header-pill">Java 17 · Hadoop 3.3 · Spring Boot 3.5</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="stack-grid anim-stagger">
+                        <div class="stack-card">
+                            <div class="stack-top">
+                                <span class="stack-role">数据采集层</span>
+                                <span class="stack-ver">JDK 17 / Kafka 3.4.0</span>
+                            </div>
+                            <div class="stack-name">Java Producer &amp; Kafka</div>
+                            <p class="stack-desc"><span class="mono">kafka-clients</span> 幂等生产 7 列 TSV 借还记录，按 250 条/批推送至 <span class="mono">library</span> 主题，支持离线 TSV 导出验证。</p>
+                        </div>
+
+                        <div class="stack-card">
+                            <div class="stack-top">
+                                <span class="stack-role">流式接入层</span>
+                                <span class="stack-ver">Flume 1.11.0</span>
+                            </div>
+                            <div class="stack-name">Apache Flume Agent</div>
+                            <p class="stack-desc">Kafka Source + Regex Filter 拦截器 + Memory Channel + HDFS Sink，按时间与条数自动滚动关闭文件。</p>
+                        </div>
+
+                        <div class="stack-card">
+                            <div class="stack-top">
+                                <span class="stack-role">分布式存储层</span>
+                                <span class="stack-ver">Hadoop 3.3.0</span>
+                            </div>
+                            <div class="stack-name">HDFS &amp; YARN</div>
+                            <p class="stack-desc">集中托管原始分区 TSV、清洗后 ORC 数仓数据及 ADS 导出文件，由 YARN 统一调度 MapReduce 作业。</p>
+                        </div>
+
+                        <div class="stack-card">
+                            <div class="stack-top">
+                                <span class="stack-role">数仓与分析层</span>
+                                <span class="stack-ver">Hive (TextFile + ORC)</span>
+                            </div>
+                            <div class="stack-name">Apache Hive 数仓</div>
+                            <p class="stack-desc">三层表结构设计，执行分区自动修复（<span class="mono">MSCK REPAIR</span>）、四重规则清洗与 5 大类指标长表汇总。</p>
+                        </div>
+
+                        <div class="stack-card" style="border-color: var(--color-accent);">
+                            <div class="stack-top">
+                                <span class="stack-role">数据迁移层</span>
+                                <span class="stack-ver">Sqoop 1.4.7</span>
+                            </div>
+                            <div class="stack-name">Apache Sqoop Export</div>
+                            <p class="stack-desc">将 Hive <span class="mono">ads_library_stats</span> 批量追加导入 MySQL <span class="mono">library_stats</span>，支持 <span class="mono">-P</span> 交互及密码文件无人值守。</p>
+                        </div>
+
+                        <div class="stack-card">
+                            <div class="stack-top">
+                                <span class="stack-role">关系存储层</span>
+                                <span class="stack-ver">MySQL 8 / InnoDB</span>
+                            </div>
+                            <div class="stack-name">MySQL 8 数据库</div>
+                            <p class="stack-desc"><span class="mono">utf8mb4</span> 字符集，管理 <span class="mono">users</span> 注册用户表与 <span class="mono">library_stats</span> 批次快照表，支持快速索引检索。</p>
+                        </div>
+
+                        <div class="stack-card">
+                            <div class="stack-top">
+                                <span class="stack-role">后端服务层</span>
+                                <span class="stack-ver">Spring Boot 3.5.16</span>
+                            </div>
+                            <div class="stack-name">Spring Web / Security / JDBC</div>
+                            <p class="stack-desc">提供 RESTful 统计与检索 API、服务端 Session 认证、BCrypt 密码加密、CSRF 校验、Bean Validation 与脱敏异常处理。</p>
+                        </div>
+
+                        <div class="stack-card">
+                            <div class="stack-top">
+                                <span class="stack-role">前端可视化层</span>
+                                <span class="stack-ver">ECharts 5.6.0 WebJar</span>
+                            </div>
+                            <div class="stack-name">HTML5 + CSS3 + 原生 ES6</div>
+                            <p class="stack-desc">零框架轻量架构，ECharts 经本地 WebJar 打包离线加载；实现总览饼图、排行条形图、类别环形图与分页检索。</p>
+                        </div>
+
+                        <div class="stack-card">
+                            <div class="stack-top">
+                                <span class="stack-role">工程构建与测试</span>
+                                <span class="stack-ver">Maven 3.9+ / JUnit 5</span>
+                            </div>
+                            <div class="stack-name">Spring Boot Test + H2</div>
+                            <p class="stack-desc">一键打包可执行 JAR，内置 MockMvc 与 H2 测试库，覆盖认证、CSRF、环比统计、防注入检索与 Producer 13 项自动化测试。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>全栈协同：大数据批流生态 × Spring Boot 现代 Web 工程</span>
+                    <span>04 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 5: 数仓分层与口径设计 ==================== -->
+            <section class="slide" data-title="数仓分层、清洗规则与指标口径" data-sub="Hive ODS→ADS 建模与 Sqoop 追加导出机制">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">04 · DATA WAREHOUSE &amp; METRICS</p>
+                        <h2 class="slide-h2">Hive 数仓三层建模、清洗规则与长表口径</h2>
+                    </div>
+                    <span class="header-pill">TextFile 暂存 → ORC 清洗 → ADS 四列长表</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="dw-grid anim-stagger">
+                        <div class="card card--teal-top">
+                            <div class="panel-head">
+                                <h3>三层表结构与工程避坑</h3>
+                                <span class="tag">Hive DDL + Sqoop</span>
+                            </div>
+                            <div class="layer-stack">
+                                <div class="dw-tier">
+                                    <div class="dw-tier-head">
+                                        <span class="dw-tier-title">1. library.ods_library_raw</span>
+                                        <span class="tag tag--ochre">外部表 · TextFile</span>
+                                    </div>
+                                    <p>按 <span class="mono">dt / hour</span> 分区承接 Flume 写入的原始 7 列 TSV，<strong>刻意规避 Flume HDFS Sink 无法直接生成 ORC 的兼容性限制</strong>。</p>
+                                </div>
+                                <div class="dw-tier">
+                                    <div class="dw-tier-head">
+                                        <span class="dw-tier-title">2. library.ods_library</span>
+                                        <span class="tag">外部表 · ORC 列式</span>
+                                    </div>
+                                    <p>分析前自动执行 <span class="mono">MSCK REPAIR TABLE</span> 刷新分区元数据，通过 Hive 动态分区清洗写入高效压缩的 ORC 表。</p>
+                                </div>
+                                <div class="dw-tier">
+                                    <div class="dw-tier-head">
+                                        <span class="dw-tier-title">3. library.ads_library_stats</span>
+                                        <span class="tag tag--accent">四列长表 · Tab 分隔</span>
+                                    </div>
+                                    <p>统一输出 <span class="mono">(metric, biz_key, biz_value, stat_time)</span>，由 <strong>Sqoop 追加导出</strong>至 MySQL <span class="mono">library_stats</span>。</p>
+                                </div>
+                            </div>
+
+                            <div style="margin-top: 12px;">
+                                <div style="font-size: 12.5px; font-weight: 700; color: var(--color-text);">四重数据清洗过滤规则：</div>
+                                <div class="rule-pills">
+                                    <span class="rule-pill">status IN ('A','B')</span>
+                                    <span class="rule-pill">user_id 1..2000</span>
+                                    <span class="rule-pill">stock_qty &gt;= 0</span>
+                                    <span class="rule-pill">rating IN (0,50,100)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card card--accent-top" style="display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div class="panel-head">
+                                    <h3>ADS 四列长表指标映射</h3>
+                                    <span class="tag tag--accent">5 大核心 Metric</span>
+                                </div>
+                                <table class="metrics-table">
+                                    <thead>
+                                        <tr>
+                                            <th>metric</th>
+                                            <th>biz_key 编码</th>
+                                            <th>统计口径与业务用途</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>overview</td>
+                                            <td class="mono">stock / borrowed / total / book_count / borrow_rate</td>
+                                            <td>在库数（B）、出借数（A）、有效总记录、去重书目数、出借率（A÷total×100%）</td>
+                                        </tr>
+                                        <tr>
+                                            <td>category</td>
+                                            <td>类别名称（7 大类）</td>
+                                            <td>按类别统计有效记录数；输出全量类别，由 Web 聚合前 5 类 +“其他”</td>
+                                        </tr>
+                                        <tr>
+                                            <td>book_info</td>
+                                            <td class="mono">book_id|book_name|category</td>
+                                            <td>书目基础元数据及馆藏库存量（<span class="mono">MAX(stock_qty)</span>）</td>
+                                        </tr>
+                                        <tr>
+                                            <td>book_total</td>
+                                            <td class="mono">book_id</td>
+                                            <td>单本书目在当前累计快照中的有效记录总数</td>
+                                        </tr>
+                                        <tr>
+                                            <td>book_status</td>
+                                            <td class="mono">${book_id}_stock / _borrowed</td>
+                                            <td>单本书在库记录数与出借记录数，驱动 Top 排行与检索状态徽章</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="dw-tier" style="background: var(--color-primary-soft); border-color: var(--color-primary); margin-top: 10px;">
+                                <p style="color: var(--color-primary-deep); font-weight: 600;">
+                                    设计亮点：长表模型（EAV 思想）使 5 大看板视图共用同一张导出表与同一条 Sqoop 作业；新增指标仅需在 <span class="mono">03-analysis.sql</span> 中追加一段 <span class="mono">UNION ALL</span>，无需改表结构。
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>对应脚本：hive/01-create-tables.sql · 02-load-ods.sql · 03-analysis.sql · scripts/sqoop-export.sh</span>
+                    <span>05 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 6: 实景演示 ① 总览 ==================== -->
+            <section class="slide" data-title="实景演示 ①：馆藏总览与批次环比" data-sub="真实运行截图：第 2 批快照与 10 秒准实时刷新">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">05 · LIVE SYSTEM DEMO ①</p>
+                        <h2 class="slide-h2">实景演示 ①：准实时馆藏总览与出借率环比</h2>
+                    </div>
+                    <span class="header-pill">真实运行截图 · 点击图片可放大</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="demo-layout">
+                        <div class="browser-frame anim-up">
+                            <div class="browser-bar">
+                                <div class="browser-dots"><span></span><span></span><span></span></div>
+                                <span class="browser-url">http://127.0.0.1:8080/ · 01 总览：在库与出借</span>
+                                <span class="zoom-hint">🔍 点击放大</span>
+                            </div>
+                            <div class="shot-wrap" onclick="openLightbox('assets/screenshots/01-overview.jpg')">
+                                <img src="assets/screenshots/01-overview.jpg" alt="图书馆信息统计系统首页总览真实截图">
+                            </div>
+                        </div>
+
+                        <div class="callout-col anim-stagger">
+                            <div class="kpi-strip">
+                                <div class="kpi-mini">
+                                    <div class="kpi-mini-label">当前批次 · 总记录</div>
+                                    <div class="kpi-mini-val">第 2 批 / 500</div>
+                                    <div class="kpi-mini-sub">截止 2026-12-17 23:15:00</div>
+                                </div>
+                                <div class="kpi-mini">
+                                    <div class="kpi-mini-label">实时出借率</div>
+                                    <div class="kpi-mini-val kpi-mini-val--accent">46.2%</div>
+                                    <div class="kpi-mini-sub">较上一批 +0.2 个百分点</div>
+                                </div>
+                                <div class="kpi-mini">
+                                    <div class="kpi-mini-label">在库记录 (B)</div>
+                                    <div class="kpi-mini-val">269</div>
+                                    <div class="kpi-mini-sub">占比 53.8%</div>
+                                </div>
+                                <div class="kpi-mini">
+                                    <div class="kpi-mini-label">出借记录 (A)</div>
+                                    <div class="kpi-mini-val kpi-mini-val--accent">231</div>
+                                    <div class="kpi-mini-sub">占比 46.2% · 20 种图书</div>
+                                </div>
+                            </div>
+
+                            <div class="insight-card">
+                                <h4>10 秒无感准实时轮询</h4>
+                                <p>顶部状态栏展示数据截止时间与累计批次数，前端每 10 秒轮询 <span class="mono">/api/statistics/meta</span>，发现新快照自动刷新全页并弹出提示。</p>
+                            </div>
+
+                            <div class="insight-card">
+                                <h4>多批次自动环比计算</h4>
+                                <p>基于 Sqoop 追加留存的历史快照，后端自动对比最新与上一批出借率（46.0% → 46.2%），直观呈现馆藏借还趋势。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>API 支撑：GET /api/statistics/meta · GET /api/statistics/overview</span>
+                    <span>06 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 7: 实景演示 ② 热门与排行 ==================== -->
+            <section class="slide" data-title="实景演示 ②：热门图书与借阅排行" data-sub="Top 3 榜单与 Top 5 水平条形图对比基准线">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">06 · LIVE SYSTEM DEMO ②</p>
+                        <h2 class="slide-h2">实景演示 ②：热门图书 Top 3 与借阅排行 Top 5</h2>
+                    </div>
+                    <span class="header-pill">ECharts 水平条形图 · 馆藏均值基准线</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="demo-layout--wide-top">
+                        <div class="browser-frame anim-up">
+                            <div class="browser-bar">
+                                <div class="browser-dots"><span></span><span></span><span></span></div>
+                                <span class="browser-url">http://127.0.0.1:8080/ · 02 热门图书 Top 3 &amp; 03 借阅排行 Top 5</span>
+                                <span class="zoom-hint">🔍 点击放大</span>
+                            </div>
+                            <div class="shot-wrap" onclick="openLightbox('assets/screenshots/02-ranking.png')">
+                                <img src="assets/screenshots/02-ranking.png" alt="热门图书Top3与借阅排行Top5真实截图">
+                            </div>
+                        </div>
+
+                        <div class="bottom-notes anim-stagger">
+                            <div class="insight-card">
+                                <h4>Top 3 高热书目速览</h4>
+                                <p>按出借次数实时排序：<strong>《时间简史》17 次</strong>（科学）、<strong>《物种起源》15 次</strong>（科学）、<strong>《平凡的世界》14 次</strong>（文学）。</p>
+                            </div>
+                            <div class="insight-card">
+                                <h4>动态均值参考线（11.55 次）</h4>
+                                <p>水平条形图内置全部 20 种图书的<strong>平均出借基准线 11.55 次</strong>，一眼定位显著高于馆藏均值的热门畅销书。</p>
+                            </div>
+                            <div class="insight-card">
+                                <h4>严谨口径与边界校验</h4>
+                                <p>仅统计出借次数 &gt; 0 的图书，接口 <span class="mono">/api/statistics/ranking?limit=5</span> 严格校验 <span class="mono">limit</span> 范围，防止非法参数注入。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>数据来源：Hive ADS book_info + book_status 联合聚合 · 前端本地 ECharts 5.6.0 渲染</span>
+                    <span>07 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 8: 实景演示 ③ 类别结构 + Chart.js ==================== -->
+            <section class="slide" data-title="实景演示 ③：馆藏类别结构分析" data-sub="系统实景截图 + Chart.js 交互式数据复现">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">07 · LIVE SYSTEM DEMO ③</p>
+                        <h2 class="slide-h2">实景演示 ③：类别结构分析与动态归并策略</h2>
+                    </div>
+                    <span class="header-pill">前 5 类 + 其他 2 类动态聚合 · 7 大馆藏类别</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="cat-layout">
+                        <div style="display: flex; flex-direction: column; gap: 14px; height: 100%; justify-content: space-between;">
+                            <div class="browser-frame anim-up" style="height: auto;">
+                                <div class="browser-bar">
+                                    <div class="browser-dots"><span></span><span></span><span></span></div>
+                                    <span class="browser-url">http://127.0.0.1:8080/ · 04 类别结构分析</span>
+                                    <span class="zoom-hint">🔍 点击放大</span>
+                                </div>
+                                <div class="shot-wrap" style="padding: 10px;" onclick="openLightbox('assets/screenshots/03-category.png')">
+                                    <img src="assets/screenshots/03-category.png" alt="类别结构分析真实截图">
+                                </div>
+                            </div>
+
+                            <div class="kpi-strip anim-stagger" style="gap: 14px;">
+                                <div class="insight-card">
+                                    <h4>数仓全量输出 × Web 智能归并</h4>
+                                    <p>Hive ADS 完整保留全部 <strong>7 个类别</strong>明细；Spring Boot 动态归并前 5 类与“其他（2 类 / 79 条）”，兼顾数据完整与看板清爽。</p>
+                                </div>
+                                <div class="insight-card">
+                                    <h4>馆藏流转结构洞察</h4>
+                                    <p>文学（20.4%）、计算机（18.0%）、科学（17.8%）稳居前三，合计占总流转量 <strong>56.2%</strong>，均显著高于 71.43 条的类别均值。</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="chart-card anim-up">
+                            <div>
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                                    <h3 style="font-family: var(--typography-font-heading); font-size: 18px; color: var(--color-text);">第 2 批实测数据分布</h3>
+                                    <span class="tag">Chart.js 交互图表</span>
+                                </div>
+                                <p style="font-size: 12.2px; color: var(--color-text-muted);">基于 500 条清洗后有效记录 · 悬停可查看明细</p>
+                            </div>
+
+                            <div class="chart-box">
+                                <canvas id="categoryChart"></canvas>
+                            </div>
+
+                            <div class="kpi-strip">
+                                <div class="kpi-mini" style="padding: 9px 12px;">
+                                    <div class="kpi-mini-label">类别总数 / 均值</div>
+                                    <div class="kpi-mini-val" style="font-size: 18px;">7 类 / 71.43</div>
+                                </div>
+                                <div class="kpi-mini" style="padding: 9px 12px;">
+                                    <div class="kpi-mini-label">头部品类（文学）</div>
+                                    <div class="kpi-mini-val kpi-mini-val--accent" style="font-size: 18px;">102 条 (20.4%)</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>API 支撑：GET /api/statistics/categories · 分母口径页面透明标注（500 条有效记录）</span>
+                    <span>08 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 9: 实景演示 ④ 图书检索与精准过滤 ==================== -->
+            <section class="slide" data-title="实景演示 ④：多维度图书检索与精准过滤" data-sub="分页总表浏览与关键词实时过滤实景对比">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">08 · LIVE SYSTEM DEMO ④</p>
+                        <h2 class="slide-h2">实景演示 ④：多维度图书检索与精准命中</h2>
+                    </div>
+                    <span class="header-pill">支持书号 / 书名 / 类别模糊检索 · 服务端分页</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="dual-shot-layout">
+                        <div class="browser-frame anim-up">
+                            <div class="browser-bar">
+                                <div class="browser-dots"><span></span><span></span><span></span></div>
+                                <span class="browser-url">http://127.0.0.1:8080/ · 全量书目分页视图（第 1 / 3 页）</span>
+                                <span class="zoom-hint">🔍 点击放大</span>
+                            </div>
+                            <div class="shot-wrap" onclick="openLightbox('assets/screenshots/04-search-all.jpg')">
+                                <img src="assets/screenshots/04-search-all.jpg" alt="图书查询全量分页视图">
+                            </div>
+                        </div>
+
+                        <div class="right-stack anim-stagger">
+                            <div class="browser-frame" style="flex: 1.05;">
+                                <div class="browser-bar">
+                                    <div class="browser-dots"><span></span><span></span><span></span></div>
+                                    <span class="browser-url">关键词“三体”精准过滤命中</span>
+                                    <span class="zoom-hint">🔍 放大</span>
+                                </div>
+                                <div class="shot-wrap" onclick="openLightbox('assets/screenshots/05-search-filter.png')">
+                                    <img src="assets/screenshots/05-search-filter.png" alt="搜索三体命中单条记录">
+                                </div>
+                            </div>
+
+                            <div class="insight-card">
+                                <h4>多字段检索与状态可视化</h4>
+                                <p>输入书号（<span class="mono">B0005</span>）、书名（<span class="mono">三体</span>）或类别（<span class="mono">科幻</span>）即时过滤，同步呈现库存量（15）、在库记录（11）、出借记录（14）及状态徽章。</p>
+                            </div>
+
+                            <div class="insight-card">
+                                <h4>特殊字符与 SQL 注入安全转义</h4>
+                                <p>后端采用参数化查询并对 <span class="mono">%</span>、<span class="mono">_</span>、<span class="mono">' OR 1=1 --</span> 等特殊字符做字面值安全处理，并实时回显命中总数。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>API 支撑：GET /api/books?q=&amp;page=0&amp;size=10 · 页脚清晰标注全链路与统计口径</span>
+                    <span>09 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 10: 核心亮点（深色对比页） ==================== -->
+            <section class="slide slide--dark" data-title="项目核心亮点与工程创新" data-sub="6 大技术与产品亮点总结">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">09 · KEY HIGHLIGHTS &amp; INNOVATIONS</p>
+                        <h2 class="slide-h2">项目六大核心亮点与工程实践价值</h2>
+                    </div>
+                    <span class="header-pill">不止跑通链路 · 面向工程落地</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="highlights-grid anim-stagger">
+                        <div class="card--dark">
+                            <div class="hl-num">HIGHLIGHT 01</div>
+                            <div class="hl-title">无人值守准实时闭环</div>
+                            <p class="hl-desc">Flume 按 250 条/15s 空闲自动关盘；<span class="mono">realtime-sync.sh</span> 周期巡检新 <span class="mono">.tsv</span> 自动触发 Hive + Sqoop；Web 端每 10s 无感拉取新快照。</p>
+                        </div>
+
+                        <div class="card--dark">
+                            <div class="hl-num">HIGHLIGHT 02</div>
+                            <div class="hl-title">快照追加 + 批次环比</div>
+                            <p class="hl-desc">Sqoop 采用追加模式而非 <span class="mono">TRUNCATE</span> 覆盖，完整保留历史批次快照，实现出借率环比涨跌自动计算与动态播报。</p>
+                        </div>
+
+                        <div class="card--dark">
+                            <div class="hl-num">HIGHLIGHT 03</div>
+                            <div class="hl-title">Flume→ORC 工程避坑</div>
+                            <p class="hl-desc">引入 <span class="mono">ods_library_raw</span>（TextFile）承接 Flume 流数据，再由 Hive 动态分区清洗入 ORC，彻底规避 Flume 直写 ORC 兼容性故障。</p>
+                        </div>
+
+                        <div class="card--dark">
+                            <div class="hl-num">HIGHLIGHT 04</div>
+                            <div class="hl-title">高扩展四列长表模型</div>
+                            <p class="hl-desc"><span class="mono">metric / biz_key / biz_value / stat_time</span> 统一承载 5 大类统计指标，一份 Sqoop 脚本通用导出，新增分析维度零表结构改动。</p>
+                        </div>
+
+                        <div class="card--dark">
+                            <div class="hl-num">HIGHLIGHT 05</div>
+                            <div class="hl-title">书院纸感美学 + 离线化</div>
+                            <p class="hl-desc">定制温润纸张与墨绿陶土配色，ECharts 5.6.0 通过本地 WebJar 打包交付，无外部 CDN 依赖，内网机房/答辩现场零断网风险。</p>
+                        </div>
+
+                        <div class="card--dark">
+                            <div class="hl-num">HIGHLIGHT 06</div>
+                            <div class="hl-title">空库降级与口径透明</div>
+                            <p class="hl-desc">未导出数据时友好提示引导而非白屏报错；所有百分比图表均明确标注分母口径与数据截止时间，数据可溯源、可解释。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>从“能跑通”到“高可用、可维护、易演示”的工程化打磨</span>
+                    <span>10 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 11: 安全加固与自动化测试 ==================== -->
+            <section class="slide" data-title="安全加固与自动化测试保障" data-sub="零硬编码密钥、Web 安全防护与 13 项自动化测试">
+                <div class="slide-header">
+                    <div>
+                        <p class="eyebrow">10 · SECURITY &amp; QUALITY ASSURANCE</p>
+                        <h2 class="slide-h2">生产级安全加固与 13 项自动化测试覆盖</h2>
+                    </div>
+                    <span class="header-pill">mvn -B -ntp test · 13 / 13 PASS</span>
+                </div>
+
+                <div class="slide-body">
+                    <div class="sec-layout">
+                        <div class="card card--teal-top" style="display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div class="panel-head">
+                                    <h3>全链路安全防线</h3>
+                                    <span class="tag">Zero Hardcoded Secrets</span>
+                                </div>
+                                <div class="sec-grid anim-stagger">
+                                    <div class="sec-item">
+                                        <h4>1. 零硬编码密钥</h4>
+                                        <p>MySQL 密码不进代码与配置：Web 端由 <span class="mono">LIBRARY_DB_PASSWORD</span> 注入；Sqoop 支持 <span class="mono">-P</span> 交互或 HDFS 600 权限密码文件。</p>
+                                    </div>
+                                    <div class="sec-item">
+                                        <h4>2. 认证与密码安全</h4>
+                                        <p>Spring Security 服务端 HttpSession 认证 + BCrypt 强哈希存储（校验 72 字节 UTF-8 上限），匿名访问 API 返回 401。</p>
+                                    </div>
+                                    <div class="sec-item">
+                                        <h4>3. CSRF &amp; 防注入</h4>
+                                        <p>全站写操作强制校验会话级 CSRF Token；JDBC 全程参数化 SQL 杜绝注入；全局异常兜底不泄露堆栈与库连接信息。</p>
+                                    </div>
+                                    <div class="sec-item">
+                                        <h4>4. 严格 CSP 与防 XSS</h4>
+                                        <p>内容安全策略禁止内联脚本与外部 CDN；前端统一使用 <span class="mono">textContent</span> 渲染动态文本，从根源阻断 XSS。</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div style="font-size: 12px; font-weight: 700; color: var(--color-text-muted); margin-top: 10px;">核心 REST API 矩阵（10 个受保护/认证端点）：</div>
+                                <div class="api-strip">
+                                    <span class="api-pill">GET /api/auth/csrf</span>
+                                    <span class="api-pill">POST /api/auth/register</span>
+                                    <span class="api-pill">POST /api/auth/login</span>
+                                    <span class="api-pill">GET /api/auth/me</span>
+                                    <span class="api-pill">POST /api/auth/logout</span>
+                                    <span class="api-pill">GET /api/statistics/meta</span>
+                                    <span class="api-pill">GET /api/statistics/overview</span>
+                                    <span class="api-pill">GET /api/statistics/ranking</span>
+                                    <span class="api-pill">GET /api/statistics/categories</span>
+                                    <span class="api-pill">GET /api/books</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="chart-card anim-up">
+                            <div>
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                                    <h3 style="font-family: var(--typography-font-heading); font-size: 19px; color: var(--color-text);">自动化单元测试分布</h3>
+                                    <span class="tag tag--accent">JUnit 5 + MockMvc + H2</span>
+                                </div>
+                                <p style="font-size: 12.5px; color: var(--color-text-muted);">共 3 个测试类、13 项核心用例，覆盖前后端接口与数据生产协议</p>
+                            </div>
+
+                            <div class="chart-box" style="height: 265px;">
+                                <canvas id="testChart"></canvas>
+                            </div>
+
+                            <div class="insight-card" style="background: var(--card-soft-bg); box-shadow: none;">
+                                <p style="font-size: 12.5px;">
+                                    <strong>实测覆盖要点：</strong><span class="mono">LibraryApiTest</span>（9 项：匿名拦截、注册登录退出、CSRF、总览环比、排行与类别归并、防注入检索、空库降级）+ <span class="mono">LibraryGeneratorTest</span>（2 项）+ <span class="mono">LibraryProducerTest</span>（2 项）。
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>质量验证命令：mvn -B -ntp test · 全量用例无需外部 MySQL（H2 内存库独立执行）</span>
+                    <span>11 / 12</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 12: 总结与致谢 ==================== -->
+            <section class="slide slide--dark" data-title="项目总结、演进方向与致谢" data-sub="感谢各位老师聆听与指导">
+                <div class="closing-wrap">
+                    <div class="closing-hero anim-stagger">
+                        <span class="header-pill">PROJECT SUMMARY &amp; FUTURE ROADMAP</span>
+                        <h2 class="closing-title">总结展望 · 感谢聆听</h2>
+                        <p class="closing-sub">
+                            项目完整落地了从 Kafka 流式接入到 ECharts 准实时可视化的全链路大数据实践，在架构解耦、数据质量、安全合规与可视化体验上均达到可演示、可复现的工程交付标准。
+                        </p>
+                    </div>
+
+                    <div class="takeaway-row anim-stagger">
+                        <div class="card--dark">
+                            <div class="hl-num">01 · 全链路贯通</div>
+                            <div class="hl-title" style="font-size: 17px;">8 大组件协同闭环</div>
+                            <p class="hl-desc">Java Producer、Kafka、Flume、HDFS、Hive、Sqoop、MySQL、Spring Boot + ECharts 真实联动跑通。</p>
+                        </div>
+                        <div class="card--dark">
+                            <div class="hl-num">02 · 准实时体验</div>
+                            <div class="hl-title" style="font-size: 17px;">10 秒无感看板更新</div>
+                            <p class="hl-desc">新批次数据落盘自动清洗导出，Web 端自动刷新指标并计算两批次出借率环比变化。</p>
+                        </div>
+                        <div class="card--dark">
+                            <div class="hl-num">03 · 工程高质量</div>
+                            <div class="hl-title" style="font-size: 17px;">安全 + 测试双保障</div>
+                            <p class="hl-desc">零硬编码密码、Session/CSRF/CSP 加固，配套 13 项自动化单元测试与完整运维排错手册。</p>
+                        </div>
+                        <div class="card--dark">
+                            <div class="hl-num">04 · 后续演进</div>
+                            <div class="hl-title" style="font-size: 17px;">迈向毫秒级流计算</div>
+                            <p class="hl-desc">后续可引入 Kafka 多分区扩容、Flink 实时窗口直算与图书借阅热度预测模型。</p>
+                        </div>
+                    </div>
+
+                    <div class="closing-team anim-up">
+                        <div class="closing-team-left">
+                            <div class="closing-team-school">河南财经政法大学 · 图书馆统计系统（准实时）</div>
+                            <div class="closing-team-major">专业：软件工程（DNIIT国际认证大数据方向） · 欢迎各位老师提问与指正！</div>
+                        </div>
+                        <div class="member-pills" style="margin-top: 0;">
+                            <span class="member-pill">何家辉</span>
+                            <span class="member-pill">尤赠贺</span>
+                            <span class="member-pill">张正轩</span>
+                            <span class="member-pill">张全一</span>
+                            <span class="member-pill">李森</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- Navigation Controls -->
+    <div class="nav-controls" id="navControls">
+        <button class="nav-btn" onclick="prevSlide()" title="上一页 (←)">← 上一页</button>
+        <span class="slide-counter"><span id="currentNum">1</span> / <span id="totalNum">12</span></span>
+        <button class="nav-btn" onclick="nextSlide()" title="下一页 (→ / 空格)">下一页 →</button>
+        <span class="nav-sep"></span>
+        <button class="nav-btn" onclick="toggleOverview()" title="目录概览 (G)">⊞ 目录</button>
+        <button class="nav-btn" onclick="toggleFullscreen()" title="全屏演示 (F)">⛶ 全屏</button>
+        <button class="nav-btn" onclick="window.print()" title="导出 16:9 PDF">⎙ 导出PDF</button>
+    </div>
+
+    <!-- Slide Overview Modal -->
+    <div class="overview-modal" id="overviewModal" onclick="if(event.target===this) toggleOverview()">
+        <div class="overview-head">
+            <div>
+                <h3 style="font-family: var(--typography-font-heading); font-size: 24px;">幻灯片目录总览（共 12 页）</h3>
+                <p style="font-size: 13px; opacity: 0.75; margin-top: 4px;">点击任意页面快速跳转 · 快捷键：← / → 翻页，F 全屏，G 开关目录，Esc 关闭弹窗</p>
+            </div>
+            <button class="nav-btn" style="background: var(--btn-on-dark-bg); color: var(--color-text-on-dark);" onclick="toggleOverview()">✕ 关闭</button>
+        </div>
+        <div class="overview-grid" id="overviewGrid"></div>
+    </div>
+
+    <!-- Screenshot Lightbox -->
+    <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+        <img id="lightboxImg" src="" alt="系统实景大图预览">
+    </div>
+
+    <script>
+        const slides = Array.from(document.querySelectorAll('.slide'));
+        const total = slides.length;
+        let current = 1;
+        let chartsInitialized = false;
+
+        document.getElementById('totalNum').textContent = total;
+
+        function scaleDeck() {
+            const deck = document.getElementById('slideDeck');
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const scale = Math.min(vw / 1280, vh / 720);
+            deck.style.transform = `scale(${scale})`;
+        }
+
+        function showSlide(n) {
+            if (n < 1) n = 1;
+            if (n > total) n = total;
+            current = n;
+
+            slides.forEach((slide, idx) => {
+                slide.classList.toggle('active', idx === current - 1);
+            });
+
+            document.getElementById('currentNum').textContent = current;
+            document.getElementById('progressBar').style.width = `${(current / total) * 100}%`;
+            updateOverviewHighlight();
+        }
+
+        function nextSlide() { showSlide(current + 1); }
+        function prevSlide() { showSlide(current - 1); }
+
+        function buildOverview() {
+            const grid = document.getElementById('overviewGrid');
+            grid.innerHTML = '';
+            slides.forEach((slide, idx) => {
+                const card = document.createElement('div');
+                card.className = 'overview-card';
+                card.dataset.index = idx + 1;
+                card.innerHTML = `
+                    <div class="overview-num">SLIDE ${String(idx + 1).padStart(2, '0')}</div>
+                    <div class="overview-title">${slide.dataset.title || ''}</div>
+                    <div class="overview-sub">${slide.dataset.sub || ''}</div>
+                `;
+                card.addEventListener('click', () => {
+                    showSlide(idx + 1);
+                    toggleOverview(false);
+                });
+                grid.appendChild(card);
+            });
+            updateOverviewHighlight();
+        }
+
+        function updateOverviewHighlight() {
+            document.querySelectorAll('.overview-card').forEach(card => {
+                card.classList.toggle('current', Number(card.dataset.index) === current);
+            });
+        }
+
+        function toggleOverview(force) {
+            const modal = document.getElementById('overviewModal');
+            const nextState = typeof force === 'boolean' ? force : !modal.classList.contains('open');
+            modal.classList.toggle('open', nextState);
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function openLightbox(src) {
+            const lb = document.getElementById('lightbox');
+            document.getElementById('lightboxImg').src = src;
+            lb.classList.add('open');
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.remove('open');
+        }
+
+        // Keyboard Navigation
+        document.addEventListener('keydown', (e) => {
+            const lbOpen = document.getElementById('lightbox').classList.contains('open');
+            const ovOpen = document.getElementById('overviewModal').classList.contains('open');
+
+            if (e.key === 'Escape') {
+                if (lbOpen) closeLightbox();
+                if (ovOpen) toggleOverview(false);
+                return;
+            }
+            if (lbOpen) return;
+
+            if (e.key === 'g' || e.key === 'G') {
+                e.preventDefault();
+                toggleOverview();
+                return;
+            }
+            if (ovOpen) return;
+
+            if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                e.preventDefault();
+                prevSlide();
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                showSlide(1);
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                showSlide(total);
+            } else if (e.key === 'f' || e.key === 'F') {
+                e.preventDefault();
+                toggleFullscreen();
+            }
+        });
+
+        // Click anywhere outside interactive areas to advance
+        document.getElementById('deckViewport').addEventListener('click', (e) => {
+            if (
+                e.target.closest('.nav-controls') ||
+                e.target.closest('.shot-wrap') ||
+                e.target.closest('canvas') ||
+                e.target.closest('button')
+            ) {
+                return;
+            }
+            const rect = document.getElementById('slideDeck').getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            if (clickX < rect.width * 0.22) {
+                prevSlide();
+            } else {
+                nextSlide();
+            }
+        });
+
+        // Initialize Chart.js charts (reading colors from CSS design tokens)
+        function initCharts() {
+            if (chartsInitialized) return;
+            chartsInitialized = true;
+
+            const styles = getComputedStyle(document.documentElement);
+            const cSurface = styles.getPropertyValue('--color-surface').trim();
+            const cPrimary = styles.getPropertyValue('--color-primary').trim();
+            const cAccent = styles.getPropertyValue('--color-accent').trim();
+            const cHighlight = styles.getPropertyValue('--color-highlight').trim();
+            const cSlate = styles.getPropertyValue('--color-slate').trim();
+            const cSage = styles.getPropertyValue('--color-sage').trim();
+            const cTaupe = styles.getPropertyValue('--color-taupe').trim();
+            const cInk = styles.getPropertyValue('--color-text').trim();
+            const cMuted = styles.getPropertyValue('--color-text-muted').trim();
+            const cLine = styles.getPropertyValue('--color-border').trim();
+
+            if (typeof Chart === 'undefined') {
+                // Graceful offline notice if Chart.js CDN is unreachable
+                document.querySelectorAll('canvas').forEach(cv => {
+                    const ctx = cv.getContext('2d');
+                    cv.width = 420;
+                    cv.height = 220;
+                    ctx.fillStyle = cMuted;
+                    ctx.font = '14px "Microsoft YaHei", sans-serif';
+                    ctx.fillText('离线模式：请联网加载 Chart.js 交互图表，左侧已完整保留实景图', 12, 110);
+                });
+                return;
+            }
+
+            // Slide 8: Category Distribution Doughnut Chart (Real Batch-2 Data)
+            const catCtx = document.getElementById('categoryChart');
+            if (catCtx) {
+                new Chart(catCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['文学 (20.4%)', '计算机 (18.0%)', '科学 (17.8%)', '科幻 (14.4%)', '历史 (13.6%)', '其他 2 类 (15.8%)'],
+                        datasets: [{
+                            data: [102, 90, 89, 72, 68, 79],
+                            backgroundColor: [cPrimary, cAccent, cHighlight, cSlate, cSage, cTaupe],
+                            borderColor: cSurface,
+                            borderWidth: 3,
+                            hoverOffset: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '56%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    color: cInk,
+                                    boxWidth: 11,
+                                    padding: 10,
+                                    font: { size: 11.5, family: '"Noto Sans SC", "Microsoft YaHei", sans-serif' }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => ` ${ctx.label}：${ctx.parsed} 条记录`
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Slide 11: Automated Test Coverage Bar Chart (Real 13 Unit Tests)
+            const testCtx = document.getElementById('testChart');
+            if (testCtx) {
+                new Chart(testCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: [
+                            '认证 / CSRF / CSP 安全防线',
+                            '总览环比 / 排行 / 类别 / 空库',
+                            '图书检索 / 分页 / 防 SQL 注入',
+                            'Producer 批次协议与数据生成'
+                        ],
+                        datasets: [{
+                            label: '通过用例数',
+                            data: [4, 4, 1, 4],
+                            backgroundColor: [cPrimary, cAccent, cHighlight, cSage],
+                            borderRadius: 8,
+                            barThickness: 28
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => ` 通过 ${ctx.parsed.x} 项自动化测试`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                max: 5,
+                                ticks: { stepSize: 1, color: cMuted, font: { size: 11 } },
+                                grid: { color: cLine }
+                            },
+                            y: {
+                                ticks: { color: cInk, font: { size: 12, weight: '600', family: '"Noto Sans SC", "Microsoft YaHei", sans-serif' } },
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        window.addEventListener('resize', scaleDeck);
+        window.addEventListener('DOMContentLoaded', () => {
+            scaleDeck();
+            buildOverview();
+            initCharts();
+            const params = new URLSearchParams(window.location.search);
+            const startParam = parseInt(params.get('slide') || window.location.hash.replace('#', ''), 10);
+            showSlide(Number.isFinite(startParam) ? startParam : 1);
+        });
+    </script>
+</body>
+</html>

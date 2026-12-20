@@ -1,0 +1,137 @@
+/* ==========================================================================
+   Library Information Statistical System — Slide Design Tokens
+   Three-Layer Architecture: Primitive -> Semantic -> Component
+   Aligned with the project's warm editorial paper & deep library teal identity
+   ========================================================================== */
+
+:root {
+    /* 1. PRIMITIVE TOKENS (Raw palette, typography, spacing, radius, shadows) */
+    --primitive-paper-50: #fffdf8;
+    --primitive-paper-100: #f8f3e8;
+    --primitive-paper-200: #f4efe4;
+    --primitive-paper-300: #e9e0d0;
+    --primitive-paper-400: #d8ccb8;
+
+    --primitive-teal-50: #e3efeb;
+    --primitive-teal-100: #c5ded6;
+    --primitive-teal-500: #3d756d;
+    --primitive-teal-700: #255c55;
+    --primitive-teal-900: #173f3a;
+    --primitive-teal-950: #102b28;
+
+    --primitive-terracotta-50: #f7e8df;
+    --primitive-terracotta-400: #d9825c;
+    --primitive-terracotta-500: #c66b43;
+    --primitive-terracotta-700: #9f4e2c;
+
+    --primitive-ochre-50: #f6eedb;
+    --primitive-ochre-500: #b3893c;
+    --primitive-ochre-300: #d9b86c;
+
+    --primitive-sage-500: #748966;
+    --primitive-slate-500: #55727f;
+    --primitive-taupe-500: #a79a89;
+
+    --primitive-ink-900: #20312c;
+    --primitive-ink-700: #334842;
+    --primitive-ink-500: #5f6d66;
+    --primitive-ink-400: #859089;
+
+    --primitive-white: #ffffff;
+    --primitive-line-light: rgba(37, 59, 52, 0.13);
+    --primitive-line-strong: rgba(37, 59, 52, 0.24);
+    --primitive-line-dark-surface: rgba(244, 239, 228, 0.18);
+
+    --primitive-font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+    --primitive-font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+    --primitive-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+
+    --primitive-radius-sm: 10px;
+    --primitive-radius-md: 16px;
+    --primitive-radius-lg: 22px;
+    --primitive-radius-xl: 28px;
+    --primitive-radius-pill: 999px;
+
+    --primitive-shadow-xs: 0 4px 12px rgba(32, 49, 44, 0.05);
+    --primitive-shadow-sm: 0 10px 28px rgba(32, 49, 44, 0.07);
+    --primitive-shadow-md: 0 18px 46px rgba(23, 63, 58, 0.11);
+    --primitive-shadow-lg: 0 24px 60px rgba(16, 43, 40, 0.22);
+
+    --primitive-gradient-teal: linear-gradient(135deg, #173f3a 0%, #255c55 58%, #2e6d65 100%);
+    --primitive-gradient-accent: linear-gradient(135deg, #c66b43 0%, #b3893c 100%);
+
+    /* 2. SEMANTIC TOKENS (Purpose-driven aliases) */
+    --color-primary: var(--primitive-teal-700);
+    --color-primary-deep: var(--primitive-teal-900);
+    --color-primary-soft: var(--primitive-teal-50);
+    --color-accent: var(--primitive-terracotta-500);
+    --color-accent-deep: var(--primitive-terracotta-700);
+    --color-accent-soft: var(--primitive-terracotta-50);
+    --color-highlight: var(--primitive-ochre-500);
+    --color-highlight-soft: var(--primitive-ochre-50);
+    --color-sage: var(--primitive-sage-500);
+    --color-slate: var(--primitive-slate-500);
+    --color-taupe: var(--primitive-taupe-500);
+
+    --color-background: var(--primitive-paper-200);
+    --color-background-deep: var(--primitive-paper-300);
+    --color-surface: var(--primitive-paper-50);
+    --color-surface-soft: var(--primitive-paper-100);
+    --color-surface-dark: var(--primitive-teal-900);
+    --color-surface-dark-card: rgba(255, 253, 248, 0.08);
+
+    --color-text: var(--primitive-ink-900);
+    --color-text-secondary: var(--primitive-ink-700);
+    --color-text-muted: var(--primitive-ink-500);
+    --color-text-on-dark: var(--primitive-paper-50);
+    --color-text-on-dark-muted: rgba(248, 243, 232, 0.78);
+
+    --color-border: var(--primitive-line-light);
+    --color-border-strong: var(--primitive-line-strong);
+    --color-border-dark: var(--primitive-line-dark-surface);
+
+    --typography-font-heading: var(--primitive-font-serif);
+    --typography-font-body: var(--primitive-font-sans);
+    --typography-font-mono: var(--primitive-font-mono);
+
+    /* 3. COMPONENT TOKENS (Slide-specific styling) */
+    --slide-bg: var(--color-background);
+    --slide-bg-dark: var(--primitive-gradient-teal);
+    --slide-padding-x: 56px;
+    --slide-padding-y: 40px;
+
+    --card-bg: var(--color-surface);
+    --card-soft-bg: var(--color-surface-soft);
+    --card-border: 1px solid var(--color-border);
+    --card-radius: var(--primitive-radius-md);
+    --card-shadow: var(--primitive-shadow-sm);
+
+    --badge-bg: var(--color-primary-soft);
+    --badge-text: var(--color-primary-deep);
+    --eyebrow-color: var(--color-accent-deep);
+    --progress-color: var(--primitive-gradient-accent);
+
+    --nav-bg: rgba(255, 253, 248, 0.92);
+    --nav-border: 1px solid var(--color-border-strong);
+    --nav-shadow: var(--primitive-shadow-md);
+
+    /* Surface & atmospheric effect tokens */
+    --track-bg: rgba(255, 255, 255, 0.12);
+    --viewport-glow-teal: rgba(37, 92, 85, 0.35);
+    --viewport-glow-accent: rgba(198, 107, 67, 0.2);
+    --slide-glow-teal: rgba(37, 92, 85, 0.09);
+    --slide-glow-accent: rgba(198, 107, 67, 0.08);
+    --slide-grid-light: rgba(255, 255, 255, 0.36);
+    --slide-dark-glow-ochre: rgba(217, 184, 108, 0.14);
+    --slide-dark-glow-accent: rgba(198, 107, 67, 0.16);
+    --slide-grid-dark: rgba(255, 255, 255, 0.04);
+    --dark-pill-bg: rgba(255, 253, 248, 0.12);
+    --dark-watermark: rgba(255, 253, 248, 0.06);
+    --member-pill-bg: rgba(255, 253, 248, 0.14);
+    --member-pill-border: rgba(255, 253, 248, 0.22);
+    --closing-team-bg: rgba(255, 253, 248, 0.09);
+    --modal-backdrop: rgba(16, 43, 40, 0.92);
+    --lightbox-backdrop: rgba(16, 43, 40, 0.94);
+    --overview-active-ring: rgba(198, 107, 67, 0.35);
+    --btn-on-dark-bg: rgba(255, 255, 255, 0.16);
+}
